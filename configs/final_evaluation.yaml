@@ -1,0 +1,613 @@
+random_seed: 42
+dataset:
+  raw_calendar_path: data/raw/calendar.csv
+  raw_price_path: data/raw/sell_prices.csv
+  raw_sales_path: data/raw/sales_train_evaluation.csv
+  processed_output_dir: data/processed
+  store_ids:
+  - CA_1
+  - TX_1
+  - WI_1
+  department_ids: null
+  category_ids: null
+  max_series: 300
+  sampling_strategy: stratified
+  output_filename_prefix: m5_final
+  raw_files:
+  - calendar.csv
+  - sell_prices.csv
+  - sales_train_evaluation.csv
+forecasting:
+  horizon: 28
+  seasonal_naive_periods:
+  - 7
+  - 28
+  prediction_interval_levels:
+  - 0.8
+  - 0.95
+  price_feature_scenario: carried_forward
+  autoets_enabled: true
+  autoets_season_length: 7
+  lightgbm_enabled: true
+  lightgbm_parameters:
+    objective: poisson
+    learning_rate: 0.05
+    n_estimators: 300
+    num_leaves: 31
+    max_depth: -1
+    min_child_samples: 20
+    subsample: 0.9
+    colsample_bytree: 0.9
+    reg_alpha: 0.0
+    reg_lambda: 0.1
+    random_state: 42
+    verbosity: -1
+  lag_features:
+  - 1
+  - 7
+  - 14
+  - 28
+  rolling_transforms:
+  - lag: 1
+    statistic: mean
+    window: 7
+  - lag: 1
+    statistic: mean
+    window: 28
+  - lag: 1
+    statistic: std
+    window: 7
+  - lag: 1
+    statistic: std
+    window: 28
+  date_features:
+  - day_of_week
+  - day_of_month
+  - month
+  - week_of_year
+  - is_weekend
+  static_features:
+  - item_id
+  - dept_id
+  - cat_id
+  - store_id
+  - state_id
+  known_in_advance_features:
+  - snap
+  - event_name_1_present
+  - event_name_2_present
+  - event_type_1
+  - event_type_2
+  nonnegative_clipping: true
+  number_of_threads: 2
+validation:
+  rolling_windows: 4
+  rolling_step_size: 28
+  final_holdout_days: 28
+uncertainty:
+  enabled: true
+  method: symmetric_split_conformal
+  nominal_levels:
+  - 0.8
+  - 0.95
+  calibration_windows: 4
+  calibration_horizon: 28
+  calibration_step_size: 28
+  residual_grouping:
+  - model
+  - horizon_step
+  minimum_residual_count: 30
+  insufficient_residual_policy: model_pooled_fallback
+  lower_bound: 0.0
+  quantile_method: higher
+synthetic_logistics:
+  enabled: true
+  scenario_name: synthetic_portfolio_final_validation
+  scenario_version: synthetic-portfolio-validation-v1
+  service_mode: lost_sales
+  synthetic_lead_time_mean_days: 7.0
+  synthetic_lead_time_std_days: 2.0
+  synthetic_initial_on_hand_inventory_days: 14.0
+  synthetic_units_on_order_days: 0.0
+  synthetic_backorders_units: 0
+  synthetic_holding_cost_per_unit_day: 0.01
+  synthetic_stockout_cost_per_unit: 1.0
+  synthetic_fixed_order_cost: 25.0
+  synthetic_purchase_cost_multiplier: 0.6
+  synthetic_minimum_order_quantity: 1
+  synthetic_case_pack_size: 1
+  synthetic_supplier_capacity_units: 10000
+  synthetic_purchasing_budget: 50000.0
+  synthetic_warehouse_capacity_units: 100000
+inventory:
+  enabled: true
+  review_period_days: 7
+  default_service_mode: lost_sales
+  policies:
+  - historical_average
+  - point_forecast
+  - probabilistic_forecast
+inventory_simulation:
+  enabled: true
+  service_mode: lost_sales
+  review_period_days: 7
+  historical_lookback_days: 56
+  target_service_level: 0.95
+  probabilistic_interval_level: 0.95
+  simulation_replications: 20
+  simulation_horizon_days: 28
+  event_order:
+  - receive_arrivals
+  - review_and_order
+  - realize_demand
+  - calculate_end_of_day_costs
+  common_random_numbers: true
+  include_purchase_cost_in_primary_total: false
+  representative_trace_replication: 0
+  lead_time_mean_days_min: 3.0
+  lead_time_mean_days_max: 10.0
+  lead_time_std_days_min: 0.5
+  lead_time_std_days_max: 3.0
+  holding_cost_per_unit_day_min: 0.005
+  holding_cost_per_unit_day_max: 0.03
+  stockout_cost_per_unit_min: 1.0
+  stockout_cost_per_unit_max: 8.0
+  fixed_order_cost_min: 5.0
+  fixed_order_cost_max: 40.0
+  purchase_cost_multiplier_min: 0.45
+  purchase_cost_multiplier_max: 0.75
+  case_pack_size_choices:
+  - 1
+  - 2
+  - 4
+  - 6
+  - 12
+  minimum_order_quantity_multiplier_choices:
+  - 1
+  - 2
+  - 3
+  supplier_capacity_multiplier_min: 2.0
+  supplier_capacity_multiplier_max: 8.0
+optimization:
+  enabled: true
+  solver: cp_sat
+  source_policy_models:
+  - policy: point_forecast
+    forecast_model: lightgbm_global
+  constraint_scenarios:
+    balanced:
+      review_budget_ratio: 0.8
+      receiving_capacity_ratio: 0.8
+    nonbinding:
+      review_budget_ratio: 2.0
+      receiving_capacity_ratio: 2.0
+    tight:
+      review_budget_ratio: 0.55
+      receiving_capacity_ratio: 0.6
+  minimum_review_budget: 25.0
+  minimum_receiving_capacity_units: 12
+  cost_scale: 10000
+  solver_time_limit_seconds: 1.0
+  solver_workers: 1
+  purchase_value_objective_weight: 0.0
+  excess_inventory_penalty_enabled: true
+  urgency_weight_enabled: true
+final_evaluation:
+  enabled: true
+  validation_source_prefix: m5_portfolio
+  output_prefix: m5_final
+  selected_series_source: existing m5_portfolio sample
+  locked_series_path: artifacts/final_evaluation/m5_final_locked_series.parquet
+  locked_series_checksum_sha256: ac364a1f684a9e35234704d8191857032b7e02b9061e9addd474aee57f0861ec
+  selected_unique_ids:
+  - FOODS_1_009__TX_1
+  - FOODS_1_021__TX_1
+  - FOODS_1_023__WI_1
+  - FOODS_1_024__TX_1
+  - FOODS_1_027__CA_1
+  - FOODS_1_031__WI_1
+  - FOODS_1_032__CA_1
+  - FOODS_1_032__TX_1
+  - FOODS_1_042__TX_1
+  - FOODS_1_043__WI_1
+  - FOODS_1_045__WI_1
+  - FOODS_1_063__CA_1
+  - FOODS_1_068__TX_1
+  - FOODS_1_070__CA_1
+  - FOODS_1_070__WI_1
+  - FOODS_1_075__WI_1
+  - FOODS_1_091__CA_1
+  - FOODS_1_093__CA_1
+  - FOODS_1_105__WI_1
+  - FOODS_1_114__WI_1
+  - FOODS_1_116__TX_1
+  - FOODS_1_127__TX_1
+  - FOODS_1_130__TX_1
+  - FOODS_1_130__WI_1
+  - FOODS_1_132__CA_1
+  - FOODS_1_134__CA_1
+  - FOODS_1_135__CA_1
+  - FOODS_1_135__WI_1
+  - FOODS_1_140__TX_1
+  - FOODS_1_144__CA_1
+  - FOODS_1_149__CA_1
+  - FOODS_1_173__TX_1
+  - FOODS_1_178__WI_1
+  - FOODS_1_179__TX_1
+  - FOODS_1_181__CA_1
+  - FOODS_1_181__WI_1
+  - FOODS_1_185__CA_1
+  - FOODS_1_186__TX_1
+  - FOODS_1_190__TX_1
+  - FOODS_1_191__TX_1
+  - FOODS_1_198__CA_1
+  - FOODS_1_198__WI_1
+  - FOODS_1_199__WI_1
+  - FOODS_1_214__WI_1
+  - FOODS_1_215__CA_1
+  - FOODS_2_014__TX_1
+  - FOODS_2_046__TX_1
+  - FOODS_2_053__CA_1
+  - FOODS_2_061__CA_1
+  - FOODS_2_066__WI_1
+  - FOODS_2_076__TX_1
+  - FOODS_2_090__CA_1
+  - FOODS_2_092__TX_1
+  - FOODS_2_100__TX_1
+  - FOODS_2_122__WI_1
+  - FOODS_2_129__WI_1
+  - FOODS_2_134__CA_1
+  - FOODS_2_146__WI_1
+  - FOODS_2_158__CA_1
+  - FOODS_2_160__TX_1
+  - FOODS_2_164__WI_1
+  - FOODS_2_165__CA_1
+  - FOODS_2_167__WI_1
+  - FOODS_2_168__TX_1
+  - FOODS_2_169__CA_1
+  - FOODS_2_177__WI_1
+  - FOODS_2_192__WI_1
+  - FOODS_2_211__CA_1
+  - FOODS_2_212__CA_1
+  - FOODS_2_223__WI_1
+  - FOODS_2_227__TX_1
+  - FOODS_2_233__TX_1
+  - FOODS_2_234__WI_1
+  - FOODS_2_249__WI_1
+  - FOODS_2_262__CA_1
+  - FOODS_2_269__TX_1
+  - FOODS_2_270__WI_1
+  - FOODS_2_293__TX_1
+  - FOODS_2_296__CA_1
+  - FOODS_2_318__WI_1
+  - FOODS_2_336__WI_1
+  - FOODS_2_344__WI_1
+  - FOODS_2_359__TX_1
+  - FOODS_2_360__CA_1
+  - FOODS_2_366__TX_1
+  - FOODS_2_369__TX_1
+  - FOODS_2_370__CA_1
+  - FOODS_2_388__CA_1
+  - FOODS_2_394__TX_1
+  - FOODS_2_396__CA_1
+  - FOODS_3_020__WI_1
+  - FOODS_3_032__WI_1
+  - FOODS_3_061__CA_1
+  - FOODS_3_070__CA_1
+  - FOODS_3_071__CA_1
+  - FOODS_3_078__CA_1
+  - FOODS_3_133__CA_1
+  - FOODS_3_159__CA_1
+  - FOODS_3_186__WI_1
+  - FOODS_3_192__WI_1
+  - FOODS_3_201__TX_1
+  - FOODS_3_208__CA_1
+  - FOODS_3_220__TX_1
+  - FOODS_3_255__WI_1
+  - FOODS_3_268__TX_1
+  - FOODS_3_287__TX_1
+  - FOODS_3_305__CA_1
+  - FOODS_3_317__CA_1
+  - FOODS_3_349__CA_1
+  - FOODS_3_386__WI_1
+  - FOODS_3_387__WI_1
+  - FOODS_3_397__TX_1
+  - FOODS_3_398__WI_1
+  - FOODS_3_399__WI_1
+  - FOODS_3_418__CA_1
+  - FOODS_3_487__TX_1
+  - FOODS_3_494__CA_1
+  - FOODS_3_537__WI_1
+  - FOODS_3_546__TX_1
+  - FOODS_3_575__WI_1
+  - FOODS_3_592__TX_1
+  - FOODS_3_596__TX_1
+  - FOODS_3_630__CA_1
+  - FOODS_3_642__TX_1
+  - FOODS_3_656__WI_1
+  - FOODS_3_675__CA_1
+  - FOODS_3_677__TX_1
+  - FOODS_3_710__TX_1
+  - FOODS_3_744__WI_1
+  - FOODS_3_773__WI_1
+  - FOODS_3_776__TX_1
+  - FOODS_3_820__TX_1
+  - HOBBIES_1_021__TX_1
+  - HOBBIES_1_034__WI_1
+  - HOBBIES_1_038__WI_1
+  - HOBBIES_1_044__WI_1
+  - HOBBIES_1_065__CA_1
+  - HOBBIES_1_072__WI_1
+  - HOBBIES_1_075__WI_1
+  - HOBBIES_1_084__CA_1
+  - HOBBIES_1_086__TX_1
+  - HOBBIES_1_102__TX_1
+  - HOBBIES_1_112__CA_1
+  - HOBBIES_1_113__CA_1
+  - HOBBIES_1_115__TX_1
+  - HOBBIES_1_119__WI_1
+  - HOBBIES_1_123__WI_1
+  - HOBBIES_1_145__CA_1
+  - HOBBIES_1_148__WI_1
+  - HOBBIES_1_151__CA_1
+  - HOBBIES_1_156__CA_1
+  - HOBBIES_1_167__WI_1
+  - HOBBIES_1_173__WI_1
+  - HOBBIES_1_176__TX_1
+  - HOBBIES_1_189__TX_1
+  - HOBBIES_1_197__TX_1
+  - HOBBIES_1_233__CA_1
+  - HOBBIES_1_250__TX_1
+  - HOBBIES_1_263__CA_1
+  - HOBBIES_1_297__WI_1
+  - HOBBIES_1_304__WI_1
+  - HOBBIES_1_306__TX_1
+  - HOBBIES_1_308__TX_1
+  - HOBBIES_1_318__CA_1
+  - HOBBIES_1_322__TX_1
+  - HOBBIES_1_328__TX_1
+  - HOBBIES_1_334__CA_1
+  - HOBBIES_1_339__CA_1
+  - HOBBIES_1_340__WI_1
+  - HOBBIES_1_357__CA_1
+  - HOBBIES_1_362__WI_1
+  - HOBBIES_1_376__TX_1
+  - HOBBIES_1_387__TX_1
+  - HOBBIES_1_419__CA_1
+  - HOBBIES_2_004__CA_1
+  - HOBBIES_2_004__TX_1
+  - HOBBIES_2_009__CA_1
+  - HOBBIES_2_015__CA_1
+  - HOBBIES_2_015__TX_1
+  - HOBBIES_2_017__WI_1
+  - HOBBIES_2_026__WI_1
+  - HOBBIES_2_029__TX_1
+  - HOBBIES_2_032__TX_1
+  - HOBBIES_2_034__TX_1
+  - HOBBIES_2_035__CA_1
+  - HOBBIES_2_035__TX_1
+  - HOBBIES_2_038__WI_1
+  - HOBBIES_2_050__TX_1
+  - HOBBIES_2_056__TX_1
+  - HOBBIES_2_060__CA_1
+  - HOBBIES_2_067__TX_1
+  - HOBBIES_2_072__WI_1
+  - HOBBIES_2_084__WI_1
+  - HOBBIES_2_085__CA_1
+  - HOBBIES_2_086__WI_1
+  - HOBBIES_2_090__CA_1
+  - HOBBIES_2_091__CA_1
+  - HOBBIES_2_092__CA_1
+  - HOBBIES_2_094__WI_1
+  - HOBBIES_2_095__TX_1
+  - HOBBIES_2_097__TX_1
+  - HOBBIES_2_100__CA_1
+  - HOBBIES_2_103__WI_1
+  - HOBBIES_2_106__WI_1
+  - HOBBIES_2_109__CA_1
+  - HOBBIES_2_111__CA_1
+  - HOBBIES_2_118__WI_1
+  - HOBBIES_2_123__WI_1
+  - HOBBIES_2_124__TX_1
+  - HOBBIES_2_127__WI_1
+  - HOBBIES_2_131__TX_1
+  - HOBBIES_2_132__TX_1
+  - HOBBIES_2_143__WI_1
+  - HOBBIES_2_144__CA_1
+  - HOBBIES_2_148__WI_1
+  - HOBBIES_2_149__CA_1
+  - HOUSEHOLD_1_014__CA_1
+  - HOUSEHOLD_1_014__TX_1
+  - HOUSEHOLD_1_048__WI_1
+  - HOUSEHOLD_1_059__TX_1
+  - HOUSEHOLD_1_071__CA_1
+  - HOUSEHOLD_1_075__WI_1
+  - HOUSEHOLD_1_079__WI_1
+  - HOUSEHOLD_1_103__CA_1
+  - HOUSEHOLD_1_116__TX_1
+  - HOUSEHOLD_1_120__TX_1
+  - HOUSEHOLD_1_121__WI_1
+  - HOUSEHOLD_1_151__TX_1
+  - HOUSEHOLD_1_177__WI_1
+  - HOUSEHOLD_1_183__WI_1
+  - HOUSEHOLD_1_188__CA_1
+  - HOUSEHOLD_1_200__CA_1
+  - HOUSEHOLD_1_202__CA_1
+  - HOUSEHOLD_1_205__CA_1
+  - HOUSEHOLD_1_206__WI_1
+  - HOUSEHOLD_1_229__CA_1
+  - HOUSEHOLD_1_252__WI_1
+  - HOUSEHOLD_1_253__TX_1
+  - HOUSEHOLD_1_299__TX_1
+  - HOUSEHOLD_1_304__WI_1
+  - HOUSEHOLD_1_338__TX_1
+  - HOUSEHOLD_1_341__CA_1
+  - HOUSEHOLD_1_361__TX_1
+  - HOUSEHOLD_1_369__TX_1
+  - HOUSEHOLD_1_381__WI_1
+  - HOUSEHOLD_1_413__CA_1
+  - HOUSEHOLD_1_422__WI_1
+  - HOUSEHOLD_1_430__CA_1
+  - HOUSEHOLD_1_433__CA_1
+  - HOUSEHOLD_1_440__TX_1
+  - HOUSEHOLD_1_441__WI_1
+  - HOUSEHOLD_1_462__TX_1
+  - HOUSEHOLD_1_463__TX_1
+  - HOUSEHOLD_1_481__TX_1
+  - HOUSEHOLD_1_509__CA_1
+  - HOUSEHOLD_1_531__WI_1
+  - HOUSEHOLD_1_533__WI_1
+  - HOUSEHOLD_1_535__CA_1
+  - HOUSEHOLD_2_005__TX_1
+  - HOUSEHOLD_2_009__TX_1
+  - HOUSEHOLD_2_010__TX_1
+  - HOUSEHOLD_2_024__CA_1
+  - HOUSEHOLD_2_024__TX_1
+  - HOUSEHOLD_2_030__WI_1
+  - HOUSEHOLD_2_034__WI_1
+  - HOUSEHOLD_2_036__CA_1
+  - HOUSEHOLD_2_045__TX_1
+  - HOUSEHOLD_2_062__CA_1
+  - HOUSEHOLD_2_066__WI_1
+  - HOUSEHOLD_2_082__TX_1
+  - HOUSEHOLD_2_084__TX_1
+  - HOUSEHOLD_2_095__WI_1
+  - HOUSEHOLD_2_151__CA_1
+  - HOUSEHOLD_2_153__CA_1
+  - HOUSEHOLD_2_159__WI_1
+  - HOUSEHOLD_2_190__TX_1
+  - HOUSEHOLD_2_193__CA_1
+  - HOUSEHOLD_2_198__CA_1
+  - HOUSEHOLD_2_204__WI_1
+  - HOUSEHOLD_2_233__WI_1
+  - HOUSEHOLD_2_234__CA_1
+  - HOUSEHOLD_2_245__CA_1
+  - HOUSEHOLD_2_281__TX_1
+  - HOUSEHOLD_2_297__TX_1
+  - HOUSEHOLD_2_305__WI_1
+  - HOUSEHOLD_2_311__TX_1
+  - HOUSEHOLD_2_347__CA_1
+  - HOUSEHOLD_2_349__WI_1
+  - HOUSEHOLD_2_367__CA_1
+  - HOUSEHOLD_2_376__TX_1
+  - HOUSEHOLD_2_413__TX_1
+  - HOUSEHOLD_2_414__WI_1
+  - HOUSEHOLD_2_425__WI_1
+  - HOUSEHOLD_2_434__WI_1
+  - HOUSEHOLD_2_448__WI_1
+  - HOUSEHOLD_2_465__TX_1
+  - HOUSEHOLD_2_466__WI_1
+  - HOUSEHOLD_2_474__CA_1
+  - HOUSEHOLD_2_480__CA_1
+  - HOUSEHOLD_2_485__CA_1
+  final_holdout_start: '2016-04-25'
+  final_holdout_end: '2016-05-22'
+  primary_forecast_model: lightgbm_global
+  benchmark_model: seasonal_naive_7
+  fallback_model: autoets_7
+  model_selection_weights:
+    wape: 0.25
+    mae: 0.1
+    absolute_bias: 0.1
+    revenue_weighted_wape: 0.1
+    cutoff_stability: 0.1
+    interval_80_quality: 0.1
+    interval_95_quality: 0.1
+    inventory_service_performance: 0.1
+    runtime_reliability: 0.05
+  feature_contract_version: '1.0'
+  price_scenario: carried_forward
+  interval_method: symmetric_split_conformal
+  interval_levels:
+  - 0.8
+  - 0.95
+  calibration_settings:
+    enabled: true
+    method: symmetric_split_conformal
+    nominal_levels:
+    - 0.8
+    - 0.95
+    calibration_windows: 4
+    calibration_horizon: 28
+    calibration_step_size: 28
+    residual_grouping:
+    - model
+    - horizon_step
+    minimum_residual_count: 30
+    insufficient_residual_policy: model_pooled_fallback
+    lower_bound: 0.0
+    quantile_method: higher
+  selected_inventory_policy: probabilistic_forecast_sensitivity
+  selected_inventory_base_policy: probabilistic_forecast
+  selected_inventory_forecast_model: lightgbm_global
+  selected_interval_level: 0.95
+  selected_service_multiplier: 0.5
+  service_multiplier_interpretation: operational safety multiplier, not a calibrated prediction
+    interval
+  selected_multiplier_has_conformal_coverage_claim: false
+  service_target: 0.95
+  inventory_cost_assumptions:
+    service_mode: lost_sales
+    target_service_level: 0.95
+    holding_cost_per_unit_day_min: 0.005
+    holding_cost_per_unit_day_max: 0.03
+    stockout_cost_per_unit_min: 1.0
+    stockout_cost_per_unit_max: 8.0
+    fixed_order_cost_min: 5.0
+    fixed_order_cost_max: 40.0
+    purchase_cost_multiplier_min: 0.45
+    purchase_cost_multiplier_max: 0.75
+    include_purchase_cost_in_primary_total: false
+    review_period_days: 7
+    historical_lookback_days: 56
+    case_pack_size_choices:
+    - 1
+    - 2
+    - 4
+    - 6
+    - 12
+    minimum_order_quantity_multiplier_choices:
+    - 1
+    - 2
+    - 3
+  simulation_replications: 20
+  lead_time_assumptions:
+    lead_time_mean_days_min: 3.0
+    lead_time_mean_days_max: 10.0
+    lead_time_std_days_min: 0.5
+    lead_time_std_days_max: 3.0
+    common_random_numbers: true
+    simulation_replications: 20
+  common_random_numbers: true
+  optimization_source_policy: point_forecast
+  optimization_source_forecast_model: lightgbm_global
+  optimization_primary_constraint_scenario: balanced
+  optimization_constraint_scenarios:
+    balanced:
+      review_budget_ratio: 0.8
+      receiving_capacity_ratio: 0.8
+    nonbinding:
+      review_budget_ratio: 2.0
+      receiving_capacity_ratio: 2.0
+    tight:
+      review_budget_ratio: 0.55
+      receiving_capacity_ratio: 0.6
+  optimization_solver_settings:
+    solver_time_limit_seconds: 1.0
+    solver_workers: 1
+    random_seed: 42
+    cost_scale: 10000
+  optimization_objective_settings:
+    purchase_value_objective_weight: 0.0
+    excess_inventory_penalty_enabled: true
+    urgency_weight_enabled: true
+    objective_warning: The optimizer objective is a forecast-derived target-gap proxy, not
+      realized lost sales.
+application:
+  title: StockPilot Final Evaluation
+  status: final_evaluation_locked
+  required_raw_files:
+  - calendar.csv
+  - sell_prices.csv
+  - sales_train_evaluation.csv
+  load_full_raw_data: false

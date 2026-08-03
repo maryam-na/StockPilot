@@ -1,0 +1,17 @@
+.git
+.github
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.uv-cache
+.venv
+__pycache__
+*.py[cod]
+.DS_Store
+
+data/raw
+data/raw/**
+
+artifacts/portfolio_runtime
+artifacts/portfolio_runtime/**
+

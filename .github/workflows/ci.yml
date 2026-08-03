@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --all-groups --frozen
+
+      - name: Check formatting
+        run: uv run ruff format --check .
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Type check
+        run: uv run mypy src/stockpilot
+
+      - name: Run tests
+        run: uv run pytest
+
+      - name: Check generated documentation metrics
+        run: |
+          if [ -f artifacts/final_evaluation/m5_final_results_summary.json ] && [ -f artifacts/inventory/m5_portfolio_sensitivity_summary.json ]; then
+            uv run python -m stockpilot.pipelines.run_documentation_metrics --check
+          else
+            echo "Skipping generated documentation metrics check because release artifacts are not committed."
+          fi

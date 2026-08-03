@@ -1,0 +1,102 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "stockpilot"
+version = "0.1.0"
+description = "Portfolio-scale multi-SKU demand forecasting and inventory decision-support system for retail planning."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+authors = [
+  { name = "StockPilot" },
+]
+keywords = [
+  "demand-forecasting",
+  "inventory",
+  "retail",
+  "time-series",
+]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+  "lightgbm>=4.7.0",
+  "mlforecast>=1.1.0",
+  "ortools>=9.15.6755",
+  "pandas>=2.2",
+  "plotly>=5.22",
+  "pyarrow>=16.0",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "PyYAML>=6.0",
+  "statsforecast>=2.1.1",
+  "streamlit>=1.36",
+]
+
+[dependency-groups]
+dev = [
+  "mypy>=1.10",
+  "pytest>=8.2",
+  "pytest-cov>=5.0",
+  "ruff>=0.5",
+  "types-PyYAML>=6.0",
+  "watchdog>=6.0.0",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stockpilot"]
+
+[tool.pytest.ini_options]
+addopts = "-ra"
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["stockpilot"]
+
+[tool.coverage.report]
+fail_under = 0
+show_missing = true
+skip_covered = true
+
+[tool.ruff]
+extend-exclude = [".uv-cache"]
+line-length = 88
+src = ["src", "tests"]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "SIM", "UP"]
+
+[tool.mypy]
+check_untyped_defs = true
+disallow_untyped_defs = true
+files = ["src/stockpilot"]
+mypy_path = "src"
+no_implicit_optional = true
+pretty = true
+python_version = "3.12"
+strict_optional = true
+warn_return_any = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["streamlit", "streamlit.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["plotly", "plotly.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pandas", "pandas.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["lightgbm", "lightgbm.*", "mlforecast", "mlforecast.*", "ortools", "ortools.*", "statsforecast", "statsforecast.*"]
+ignore_missing_imports = true

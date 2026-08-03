@@ -1,0 +1,217 @@
+# Representative local portfolio configuration.
+# Raw files remain immutable under data/raw.
+random_seed: 42
+
+dataset:
+  raw_calendar_path: data/raw/calendar.csv
+  raw_price_path: data/raw/sell_prices.csv
+  raw_sales_path: data/raw/sales_train_evaluation.csv
+  processed_output_dir: data/processed
+  store_ids:
+    - CA_1
+    - TX_1
+    - WI_1
+  department_ids: null
+  category_ids: null
+  max_series: 300
+  sampling_strategy: stratified
+  output_filename_prefix: m5_portfolio
+  raw_files:
+    - calendar.csv
+    - sell_prices.csv
+    - sales_train_evaluation.csv
+
+forecasting:
+  horizon: 28
+  seasonal_naive_periods:
+    - 7
+    - 28
+  prediction_interval_levels:
+    - 0.80
+    - 0.95
+  price_feature_scenario: carried_forward
+  autoets_enabled: true
+  autoets_season_length: 7
+  lightgbm_enabled: true
+  lightgbm_parameters:
+    objective: poisson
+    learning_rate: 0.05
+    n_estimators: 300
+    num_leaves: 31
+    max_depth: -1
+    min_child_samples: 20
+    subsample: 0.9
+    colsample_bytree: 0.9
+    reg_alpha: 0.0
+    reg_lambda: 0.1
+    random_state: 42
+    verbosity: -1
+  lag_features:
+    - 1
+    - 7
+    - 14
+    - 28
+  rolling_transforms:
+    - lag: 1
+      statistic: mean
+      window: 7
+    - lag: 1
+      statistic: mean
+      window: 28
+    - lag: 1
+      statistic: std
+      window: 7
+    - lag: 1
+      statistic: std
+      window: 28
+  date_features:
+    - day_of_week
+    - day_of_month
+    - month
+    - week_of_year
+    - is_weekend
+  static_features:
+    - item_id
+    - dept_id
+    - cat_id
+    - store_id
+    - state_id
+  known_in_advance_features:
+    - snap
+    - event_name_1_present
+    - event_name_2_present
+    - event_type_1
+    - event_type_2
+  nonnegative_clipping: true
+  number_of_threads: 2
+
+validation:
+  rolling_windows: 4
+  rolling_step_size: 28
+  final_holdout_days: 28
+
+uncertainty:
+  enabled: true
+  method: symmetric_split_conformal
+  nominal_levels:
+    - 0.80
+    - 0.95
+  calibration_windows: 4
+  calibration_horizon: 28
+  calibration_step_size: 28
+  residual_grouping:
+    - model
+    - horizon_step
+  minimum_residual_count: 30
+  insufficient_residual_policy: model_pooled_fallback
+  lower_bound: 0
+  quantile_method: higher
+
+synthetic_logistics:
+  enabled: false
+  scenario_name: synthetic_portfolio_placeholder
+  scenario_version: synthetic-portfolio-placeholder-v1
+  service_mode: lost_sales
+  synthetic_lead_time_mean_days: 7.0
+  synthetic_lead_time_std_days: 2.0
+  synthetic_initial_on_hand_inventory_days: 14.0
+  synthetic_units_on_order_days: 0.0
+  synthetic_backorders_units: 0
+  synthetic_holding_cost_per_unit_day: 0.01
+  synthetic_stockout_cost_per_unit: 1.00
+  synthetic_fixed_order_cost: 25.00
+  synthetic_purchase_cost_multiplier: 0.60
+  synthetic_minimum_order_quantity: 1
+  synthetic_case_pack_size: 1
+  synthetic_supplier_capacity_units: 10000
+  synthetic_purchasing_budget: 50000.00
+  synthetic_warehouse_capacity_units: 100000
+
+inventory:
+  enabled: true
+  review_period_days: 7
+  default_service_mode: lost_sales
+  policies:
+    - historical_average
+    - point_forecast
+    - probabilistic_forecast
+
+inventory_simulation:
+  enabled: true
+  service_mode: lost_sales
+  review_period_days: 7
+  historical_lookback_days: 56
+  target_service_level: 0.95
+  probabilistic_interval_level: 0.95
+  simulation_replications: 20
+  simulation_horizon_days: 28
+  event_order:
+    - receive_arrivals
+    - review_and_order
+    - realize_demand
+    - calculate_end_of_day_costs
+  common_random_numbers: true
+  include_purchase_cost_in_primary_total: false
+  representative_trace_replication: 0
+  lead_time_mean_days_min: 3.0
+  lead_time_mean_days_max: 10.0
+  lead_time_std_days_min: 0.5
+  lead_time_std_days_max: 3.0
+  holding_cost_per_unit_day_min: 0.005
+  holding_cost_per_unit_day_max: 0.03
+  stockout_cost_per_unit_min: 1.0
+  stockout_cost_per_unit_max: 8.0
+  fixed_order_cost_min: 5.0
+  fixed_order_cost_max: 40.0
+  purchase_cost_multiplier_min: 0.45
+  purchase_cost_multiplier_max: 0.75
+  case_pack_size_choices:
+    - 1
+    - 2
+    - 4
+    - 6
+    - 12
+  minimum_order_quantity_multiplier_choices:
+    - 1
+    - 2
+    - 3
+  supplier_capacity_multiplier_min: 2.0
+  supplier_capacity_multiplier_max: 8.0
+
+optimization:
+  enabled: true
+  solver: cp_sat
+  source_policy_models:
+    - policy: historical_average
+      forecast_model: historical_benchmark
+    - policy: point_forecast
+      forecast_model: lightgbm_global
+    - policy: probabilistic_forecast
+      forecast_model: lightgbm_global
+  constraint_scenarios:
+    nonbinding:
+      review_budget_ratio: 2.0
+      receiving_capacity_ratio: 2.0
+    balanced:
+      review_budget_ratio: 0.80
+      receiving_capacity_ratio: 0.80
+    tight:
+      review_budget_ratio: 0.55
+      receiving_capacity_ratio: 0.60
+  minimum_review_budget: 25.0
+  minimum_receiving_capacity_units: 12
+  cost_scale: 10000
+  solver_time_limit_seconds: 1.0
+  solver_workers: 1
+  purchase_value_objective_weight: 0.0
+  excess_inventory_penalty_enabled: true
+  urgency_weight_enabled: true
+
+application:
+  title: StockPilot Portfolio
+  status: data_preparation_ready
+  required_raw_files:
+    - calendar.csv
+    - sell_prices.csv
+    - sales_train_evaluation.csv
+  load_full_raw_data: false
